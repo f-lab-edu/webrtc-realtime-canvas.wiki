@@ -3,6 +3,7 @@
 ## WebRTC란
 
 Web Real-Time Communication의 약자.
+
 브라우저와 모바일 앱에서 별도 플러그인 없이 실시간 음성, 영상, 데이터 통신을 가능하게 하는 오픈소스 프로젝트.
 
 **핵심 특징**
@@ -13,7 +14,7 @@ Web Real-Time Communication의 약자.
 
 ## 시그널링 (Signaling)
 
-P2P 연결을 수립하기 위한 메타데이터 교환 과정. WebRTC 표준에는 시그널링 방법이 정의되어 있지 않으므로 개발자가 선택.
+P2P 연결을 수립하기 위한 메타데이터 교환 과정. WebRTC 표준에는 시그널링 방법이 정의되어 있지 않으므로 선택 필요.
 
 **교환 정보**
 - Session Description (SDP)
@@ -27,7 +28,7 @@ P2P 연결을 수립하기 위한 메타데이터 교환 과정. WebRTC 표준�
 - HTTP Long Polling
 - SIP
 
-**이 프로젝트**: Socket.io 사용 (WebSocket 폴백, 자동 재연결)
+**현재 프로젝트**: Socket.io 사용 (WebSocket 폴백, 자동 재연결)
 
 ## ICE (Interactive Connectivity Establishment)
 
