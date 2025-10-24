@@ -27,13 +27,13 @@ WebRTC, WebSocket, Canvas API를 통합하여 동작하는 전체 시스템 설�
 │   │ UI Layer   │  │  State Management   │   │
 │   │ (React)    │  │  (Context + Hooks)  │   │
 │   └────────────┘  └─────────────────────┘   │
-│         │                  │                │
-│    ┌────┴──────────────────┴────┐           │
-│    │   Communication Layer      │           │
-│    │  - Socket.io Client        │           │
-│    │  - SimplePeer (WebRTC)     │           │
-│    │  - Fabric.js (Canvas)      │           │
-│    └────────────────────────────┘           │
+│          │                  │               │
+│     ┌────┴──────────────────┴────┐          │
+│     │     Communication Layer    │          │
+│     │   - Socket.io Client       │          │
+│     │   - SimplePeer (WebRTC)    │          │
+│     │   - Fabric.js (Canvas)     │          │
+│     └────────────────────────────┘          │
 └─────────────────────────────────────────────┘
          │              │              │
          │              │              │
