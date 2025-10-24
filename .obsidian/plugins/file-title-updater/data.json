@@ -1,9 +1,0 @@
-{
-  "defaultTitleSource": "filename",
-  "illegalCharHandling": "remove",
-  "customReplacement": "",
-  "updateOtherTitlesWithSanitizedVersion": false,
-  "syncMode": "all",
-  "notificationPreference": "all",
-  "mobileNotificationPreference": null
-}
