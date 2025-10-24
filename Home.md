@@ -64,28 +64,46 @@
 
 ### 1. 참가자 입장 시퀀스
 
-```
-Client A                  Server              Client B
-   │                         │                    │
-   │──────join room─────────>│                    │
-   │<─────room info──────────│                    │
-   │                         │<─────join room─────│
-   │                         │───────new user────>│
-   │<──────────────────offer (SDP)────────────────│
-   │──────────────────answer (SDP)───────────────>│
-   │<═══════════════ P2P 미디어 연결 ═════════════>│
+```mermaid
+sequenceDiagram
+
+    participant A as Client A
+
+    participant S as Server
+
+    participant B as Client B
+
+    A->>S: join room
+
+    S->>A: room info
+
+    B->>S: join room
+
+    S->>B: new user
+
+    B->>A: offer (SDP)
+
+    A->>B: answer (SDP)
+
+    Note over A,B: P2P 미디어 연결
 ```
 
 ### 2. 화이트보드 업데이트 흐름
 
-```
-Client A drawing          Server              Client B
-   │                         │                    │
-   │───────draw:move────────>│                    │
-   │      (x, y, color)      │                    │
-   │                         │─────draw:move─────>│
-   │                         │    (x, y, color)   │
-   │                         │                    │──render
+```mermaid
+sequenceDiagram
+
+    participant A as Client A drawing
+
+    participant S as Server
+
+    participant B as Client B
+
+    A->>S: draw:move<br/>(x, y, color)
+
+    S->>B: draw:move<br/>(x, y, color)
+
+    Note over B: render
 ```
 
 ### 3. 통신 프로토콜 분리
