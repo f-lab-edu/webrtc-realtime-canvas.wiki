@@ -133,8 +133,8 @@ a=rtpmap:31 H261/90000
 
 ## 참고 자료
 
-- [[WebRTC API - MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API)](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API)
-- [[WebRTC Spec](https://www.w3.org/TR/webrtc/)](https://www.w3.org/TR/webrtc/)
-- [[ICE RFC 8445](https://datatracker.ietf.org/doc/html/rfc8445)](https://datatracker.ietf.org/doc/html/rfc8445)
-- [[STUN RFC 5389](https://datatracker.ietf.org/doc/html/rfc5389)](https://datatracker.ietf.org/doc/html/rfc5389)
-- [[TURN RFC 5766](https://datatracker.ietf.org/doc/html/rfc5766)](https://datatracker.ietf.org/doc/html/rfc5766)
+- [WebRTC API - MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API)
+- [WebRTC Spec](https://www.w3.org/TR/webrtc/)
+- [ICE RFC 8445](https://datatracker.ietf.org/doc/html/rfc8445)
+- [STUN RFC 5389](https://datatracker.ietf.org/doc/html/rfc5389)
+- [TURN RFC 5766](https://datatracker.ietf.org/doc/html/rfc5766)
