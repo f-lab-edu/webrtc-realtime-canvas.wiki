@@ -20,32 +20,52 @@
 
 ### 컴포넌트 구조
 
-```
-┌─────────────────────────────────────────────┐
-│         Next.js Client (Browser)            │
-│   ┌────────────┐  ┌─────────────────────┐   │
-│   │ UI Layer   │  │  State Management   │   │
-│   │ (React)    │  │  (Context + Hooks)  │   │
-│   └────────────┘  └─────────────────────┘   │
-│          │                  │               │
-│     ┌────┴──────────────────┴────┐          │
-│     │     Communication Layer    │          │
-│     │   - Socket.io Client       │          │
-│     │   - SimplePeer (WebRTC)    │          │
-│     │   - Fabric.js (Canvas)     │          │
-│     └────────────────────────────┘          │
-└─────────────────────────────────────────────┘
-         │              │              │
-         │              │              │
-    [WebSocket]    [WebRTC P2P]  [WebSocket]
-         │              │              │
-         ▼              ▼              ▼
-┌─────────────────────────────────────────────┐
-│         Express + Socket.io Server          │
-│  - 시그널링 (WebRTC 연결 협상)               │
-│  - 화이트보드 이벤트 중계                    │
-│  - 방 관리 (메모리 기반)                     │
-└─────────────────────────────────────────────┘
+```mermaid
+graph TB
+
+    subgraph Client["Next.js Client (Browser)"]
+
+        UI["UI Layer<br/>(React)"]
+
+        State["State Management<br/>(Context + Hooks)"]
+
+        subgraph Comm["Communication Layer"]
+
+            Socket["Socket.io Client"]
+
+            WebRTC["SimplePeer (WebRTC)"]
+
+            Canvas["Fabric.js (Canvas)"]
+
+        end
+
+        UI --- Comm
+
+        State --- Comm
+
+    end
+
+    subgraph Server["Express + Socket.io Server"]
+
+        Signal["시그널링<br/>(WebRTC 연결 협상)"]
+
+        Board["화이트보드<br/>이벤트 중계"]
+
+        Room["방 관리<br/>(메모리 기반)"]
+
+    end
+
+    Socket -.WebSocket.-Server
+
+    WebRTC -.WebRTC P2P.-Server
+
+    Canvas -.WebSocket.-Server
+
+    style Client fill:#e3f2fd
+
+    style Server fill:#fff3e0
+
+    style Comm fill:#f3e5f5
 ```
 
 ### 레이어별 책임
