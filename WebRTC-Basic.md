@@ -115,20 +115,27 @@ a=rtpmap:31 H261/90000
 
 ## WebRTC 연결 수립 과정
 
-```
-[Peer A]                    [Signal Server]                    [Peer B]
-   |                               |                               |
-   |------ createOffer() --------->|                               |
-   |                               |                               |
-   |                               |-------- Offer SDP ----------->|
-   |                               |                               |
-   |                               |<------- Answer SDP -----------|
-   |<----- Answer SDP -------------|                               |
-   |                               |                               |
-   |------ ICE Candidates -------->|------ ICE Candidates -------->|
-   |<----- ICE Candidates ---------|<----- ICE Candidates ---------|
-   |                               |                               |
-   |<====================== P2P Connection =======================>|
+```mermaid
+sequenceDiagram
+    participant A as Peer A
+    participant S as Signal Server
+    participant B as Peer B
+    
+    A->>A: createOffer()
+    A->>S: Offer SDP
+    S->>B: Offer SDP
+    
+    B->>B: createAnswer()
+    B->>S: Answer SDP
+    S->>A: Answer SDP
+    
+    A->>S: ICE Candidates
+    S->>B: ICE Candidates
+    
+    B->>S: ICE Candidates
+    S->>A: ICE Candidates
+    
+    Note over A,B: P2P Connection Established
 ```
 
 ## 참고 자료
