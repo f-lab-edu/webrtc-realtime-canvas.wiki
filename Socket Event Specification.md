@@ -70,6 +70,18 @@ P2P 연결 수립을 위한 메타데이터 중계. 서버는 단순 전달만 �
 
 ### 시그널링 흐름
 
+WebRTC P2P 연결 수립 과정. 
+서버는 시그널링 데이터를 중계만 하며 미디어 스트림은 관여하지 않음.
+
+**단계별 동작**
+
+1. **Offer 생성 및 전달**: User A가 RTCPeerConnection을 생성하고 SDP Offer를 서버를 통해 User B에게 전송
+2. **Answer 생성 및 응답**: User B가 Offer를 수신하고 SDP Answer를 생성하여 User A에게 반환
+3. **ICE Candidate 교환**: 양측이 네트워크 경로 정보(ICE Candidate)를 수집하여 상대방에게 전송
+4. **P2P 연결 수립**: ICE 협상 완료 후 클라이언트 간 직접 미디어 스트림 전송
+
+**서버 역할 제한**: 시그널링 메시지는 서버를 거치지만, 연결 수립 후 미디어 데이터는 Peer 간 직접 전송 (서버 대역폭 절약)
+
 ```mermaid
 sequenceDiagram
     participant A as User A
@@ -157,9 +169,12 @@ sequenceDiagram
 
 **media:toggle**
 
-1. 클라이언트가 로컬 트랙 즉시 제어 (`track.enabled = false`)
-2. 서버에 상태 변경 알림
-3. 다른 참가자는 UI만 업데이트 (스트림은 이미 P2P로 끊김)
+로컬 제어와 원격 알림이 분리된 비동기 프로세스.
+미디어 트랙은 P2P로 직접 전송되므로 서버 개입 없이 즉시 차단 가능.
+
+1. **로컬 즉시 제어**: 클라이언트가 `track.enabled = false` 실행 (WebRTC 트랙 전송 중단)
+2. **서버 알림**: `media:toggle` 이벤트로 상태 변경 브로드캐스트
+3. **원격 UI 업데이트**: 다른 참가자는 음소거/비디오 끄기 아이콘 표시 (스트림은 이미 중단됨)
 
 **media:screen-share**
 
@@ -274,7 +289,7 @@ sequenceDiagram
 ### 성능
 
 - [ ] draw:move 이벤트가 16ms 단위로 제한되는지
-- [ ] 4명 동시 그리기 시 지연 최소화
+- [ ] 4명 동시 그리기 시 지연 측정
 - [ ] ping 응답 시간 측정
 
 ---
