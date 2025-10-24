@@ -1,0 +1,279 @@
+---
+Modified at: 2025-10-24 (금) 18:35:39
+---
+# Socket.io 이벤트 명세
+
+클라이언트-서버 간 실시간 통신 계약. 모든 이벤트는 JSON 형식.
+
+**표기법**
+
+- C→S: Client to Server
+- S→C: Server to Client
+- S→C*: Server to All Clients (broadcast, 송신자 제외)
+
+---
+
+## 1. 방 관리 (Room Management)
+
+참가자 입/퇴장 및 방 상태 동기화.
+
+|이벤트|방향|설명|Request|Response|
+|---|---|---|---|---|
+|`room:create`|C→S|새 방 생성|`{ userName: string }`|`room:created`|
+|`room:created`|S→C|방 생성 완료|-|`{ roomId: string, userId: string, userName: string }`|
+|`room:join`|C→S|기존 방 입장|`{ roomId: string, userName: string }`|`room:joined`|
+|`room:joined`|S→C|방 입장 완료|-|`{ roomId: string, userId: string, userName: string, participants: Array }`|
+|`user:joined`|S→C*|새 참가자 알림|-|`{ userId: string, userName: string, isHost: boolean }`|
+|`room:leave`|C→S|방 퇴장|`{ roomId: string }`|-|
+|`user:left`|S→C*|참가자 퇴장 알림|-|`{ userId: string, userName: string }`|
+|`room:error`|S→C|방 관련 에러|-|`{ code: string, message: string }`|
+
+### participants(참가자) 구조
+
+```json
+{
+  "userId": "string",
+  "userName": "string",
+  "isHost": "boolean",
+  "mediaState": {
+    "audio": "boolean",
+    "video": "boolean"
+  }
+}
+```
+
+### 에러 코드
+
+- `ROOM_NOT_FOUND`: 방이 존재하지 않음
+- `ROOM_FULL`: 방 정원 초과 (4명)
+- `INVALID_NAME`: 이름 형식 오류 (2-20자)
+- `INVALID_ROOM_ID`: roomId 형식 오류 (6자)
+
+---
+
+## 2. WebRTC 시그널링 (Signaling)
+
+P2P 연결 수립을 위한 메타데이터 중계. 서버는 단순 전달만 수행.
+
+| 이벤트                    | 방향    | 설명               | Payload                                                                 |
+| ---------------------- | ----- | ---------------- | ----------------------------------------------------------------------- |
+| `signal:offer`         | C→S→C | Offer SDP 전달     | `{ to: string, from: string, signal: { type: "offer", sdp: string } }`  |
+| `signal:answer`        | C→S→C | Answer SDP 전달    | `{ to: string, from: string, signal: { type: "answer", sdp: string } }` |
+| `signal:ice-candidate` | C→S→C | ICE Candidate 전달 | `{ to: string, from: string, candidate: Object }`                       |
+
+### ICE Candidate 구조
+
+```json
+{
+  "candidate": "string",
+  "sdpMLineIndex": "number",
+  "sdpMid": "string"
+}
+```
+
+### 시그널링 흐름
+
+```mermaid
+sequenceDiagram
+    participant A as User A
+    participant S as Server
+    participant B as User B
+    
+    A->>S: signal:offer
+    S->>B: signal:offer
+    
+    B->>S: signal:answer
+    S->>A: signal:answer
+    
+    A->>S: signal:ice-candidate
+    S->>B: signal:ice-candidate
+    
+    B->>S: signal:ice-candidate
+    S->>A: signal:ice-candidate
+    
+    Note over A,B: P2P Connection Established
+```
+
+---
+
+## 3. 화이트보드 동기화 (Whiteboard)
+
+실시간 그리기 이벤트. 클라이언트는 16ms throttle 적용.
+
+|이벤트|방향|설명|Payload|
+|---|---|---|---|
+|`whiteboard:draw:start`|C→S→C*|그리기 시작|`{ roomId: string, userId: string, x: number, y: number, color: string, width: number, timestamp: number }`|
+|`whiteboard:draw:move`|C→S→C*|그리기 진행|`{ roomId: string, userId: string, x: number, y: number, timestamp: number }`|
+|`whiteboard:draw:end`|C→S→C*|그리기 종료|`{ roomId: string, userId: string, timestamp: number }`|
+|`whiteboard:clear`|C→S→C*|전체 지우기 (호스트만)|`{ roomId: string, userId: string }`|
+|`whiteboard:snapshot`|C→S→C|현재 상태 전달|`{ to: string, data: string }` (Fabric.js JSON)|
+|`whiteboard:error`|S→C|권한 에러|`{ code: "NOT_HOST", message: string }`|
+
+### 필드 설명
+
+|필드|타입|설명|제약|
+|---|---|---|---|
+|`x`, `y`|number|캔버스 좌표|0 이상|
+|`color`|string|선 색상|hex 형식 (#000000)|
+|`width`|number|선 굵기|1-10|
+|`timestamp`|number|이벤트 발생 시각|milliseconds|
+|`data`|string|Fabric.js toJSON() 결과|-|
+
+### 스냅샷 시나리오
+
+```mermaid
+sequenceDiagram
+    participant N as New User
+    participant S as Server
+    participant H as Host
+    
+    N->>S: room:join
+    S->>N: room:joined
+    S->>H: user:joined
+    
+    Note over H: 스냅샷 준비
+    H->>S: whiteboard:snapshot
+    S->>N: whiteboard:snapshot
+```
+
+---
+
+## 4. 미디어 제어 (Media Control)
+
+음소거, 비디오 끄기 등 상태 변경. 실제 스트림 제어는 P2P에서 발생.
+
+|이벤트|방향|설명|Payload|
+|---|---|---|---|
+|`media:toggle`|C→S→C*|미디어 상태 변경|`{ roomId: string, userId: string, type: "audio"\|"video", enabled: boolean }`|
+|`media:screen-share`|C→S→C*|화면 공유 토글|`{ roomId: string, userId: string, enabled: boolean }`|
+
+### 동작 방식
+
+**media:toggle**
+
+1. 클라이언트가 로컬 트랙 즉시 제어 (`track.enabled = false`)
+2. 서버에 상태 변경 알림
+3. 다른 참가자는 UI만 업데이트 (스트림은 이미 P2P로 끊김)
+
+**media:screen-share**
+
+1. `enabled: true`: 비디오 트랙을 화면 공유 트랙으로 교체 (`replaceTrack`)
+2. `enabled: false`: 다시 웹캠 트랙으로 복원
+
+```mermaid
+sequenceDiagram
+    participant A as User A
+    participant S as Server
+    participant B as User B
+    
+    Note over A: 로컬 오디오 off
+    A->>A: track.enabled = false
+    
+    A->>S: media:toggle<br/>(audio: false)
+    S->>B: media:toggle<br/>(audio: false)
+    
+    Note over B: UI 업데이트<br/>(음소거 아이콘)
+```
+
+---
+
+## 연결 상태 관리
+
+|이벤트|방향|설명|Payload|
+|---|---|---|---|
+|`ping`|C→S|연결 확인|`{}`|
+|`pong`|S→C|응답|`{ timestamp: number }`|
+|`disconnect`|자동|연결 끊김 (Socket.io 내장)|`{ reason: string }`|
+|`reconnect`|자동|재연결 성공 (Socket.io 내장)|-|
+
+### 클라이언트 재연결 전략
+
+1. `disconnect` 이벤트 수신
+2. Socket.io 자동 재연결 시도 (지수 백오프)
+3. `reconnect` 이벤트 수신
+4. `room:join` 재전송으로 방 재입장
+
+---
+
+## 에러 처리
+
+### 공통 에러 응답 형식
+
+```json
+{
+  "code": "string",
+  "message": "string",
+  "details": "any (optional)"
+}
+```
+
+### 에러 코드 전체 목록
+
+|코드|이벤트|의미|대응|
+|---|---|---|---|
+|`ROOM_NOT_FOUND`|`room:error`|방이 존재하지 않음|방 생성 유도|
+|`ROOM_FULL`|`room:error`|방 정원 초과 (4명)|다른 방 안내|
+|`INVALID_NAME`|`room:error`|이름 형식 오류|재입력 요청 (2-20자)|
+|`INVALID_ROOM_ID`|`room:error`|roomId 형식 오류|재입력 요청 (6자)|
+|`NOT_HOST`|`whiteboard:error`|호스트 권한 필요|권한 안내|
+|`SERVER_ERROR`|`room:error`|서버 내부 오류|재시도 안내|
+
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+    
+    %% 정상 케이스
+    C->>S: room:join<br/>(valid roomId)
+    S->>C: room:joined
+    
+    %% 방 없음
+    C->>S: room:join<br/>(invalid roomId)
+    S->>C: room:error<br/>(ROOM_NOT_FOUND)
+    
+    %% 방 가득참
+    C->>S: room:join<br/>(full room)
+    S->>C: room:error<br/>(ROOM_FULL)
+    
+    %% 권한 없음
+    C->>S: whiteboard:clear<br/>(not host)
+    S->>C: whiteboard:error<br/>(NOT_HOST)
+```
+
+---
+
+## 테스트 체크리스트
+
+### 정상 흐름
+
+- [ ] 방 생성 및 roomId 수신
+- [ ] 방 입장 및 participants 목록 수신
+- [ ] 다른 참가자의 입장 알림 수신
+- [ ] WebRTC Offer/Answer 교환
+- [ ] ICE Candidate 교환
+- [ ] 화이트보드 그리기 동기화
+- [ ] 미디어 상태 변경 알림
+- [ ] 화면 공유 토글
+- [ ] 방 퇴장 및 알림
+
+### 에러 케이스
+
+- [ ] 존재하지 않는 방 입장 시도
+- [ ] 가득 찬 방 입장 시도
+- [ ] 잘못된 이름 형식
+- [ ] 호스트가 아닌 유저의 clear 시도
+- [ ] 네트워크 단절 및 재연결
+
+### 성능
+
+- [ ] draw:move 이벤트가 16ms 단위로 제한되는지
+- [ ] 4명 동시 그리기 시 지연 최소화
+- [ ] ping 응답 시간 측정
+
+---
+
+## 참고 자료
+
+- [Socket.io Documentation](https://socket.io/docs/v4/)
+- [Socket.io Emit Cheatsheet](https://socket.io/docs/v4/emit-cheatsheet/)
