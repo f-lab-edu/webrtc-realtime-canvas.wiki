@@ -97,26 +97,35 @@ sequenceDiagram
 
 실시간 그리기 이벤트. 클라이언트는 16ms throttle 적용.
 
-|이벤트|방향|설명|Payload|
-|---|---|---|---|
-|`whiteboard:draw:start`|C→S→C*|그리기 시작|`{ roomId: string, userId: string, x: number, y: number, color: string, width: number, timestamp: number }`|
-|`whiteboard:draw:move`|C→S→C*|그리기 진행|`{ roomId: string, userId: string, x: number, y: number, timestamp: number }`|
-|`whiteboard:draw:end`|C→S→C*|그리기 종료|`{ roomId: string, userId: string, timestamp: number }`|
-|`whiteboard:clear`|C→S→C*|전체 지우기 (호스트만)|`{ roomId: string, userId: string }`|
-|`whiteboard:snapshot`|C→S→C|현재 상태 전달|`{ to: string, data: string }` (Fabric.js JSON)|
-|`whiteboard:error`|S→C|권한 에러|`{ code: "NOT_HOST", message: string }`|
+| 이벤트                     | 방향     | 설명            | Payload                                                                                                     |
+| ----------------------- | ------ | ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `whiteboard:draw:start` | C→S→C* | 그리기 시작        | `{ roomId: string, userId: string, x: number, y: number, color: string, width: number, timestamp: number }` |
+| `whiteboard:draw:move`  | C→S→C* | 그리기 진행        | `{ roomId: string, userId: string, x: number, y: number, timestamp: number }`                               |
+| `whiteboard:draw:end`   | C→S→C* | 그리기 종료        | `{ roomId: string, userId: string, timestamp: number }`                                                     |
+| `whiteboard:clear`      | C→S→C* | 전체 지우기 (호스트만) | `{ roomId: string, userId: string }`                                                                        |
+| `whiteboard:snapshot`   | C→S→C  | 현재 상태 전달      | `{ to: string, data: string }` (Fabric.js JSON)                                                             |
+| `whiteboard:error`      | S→C    | 권한 에러         | `{ code: "NOT_HOST", message: string }`                                                                     |
 
 ### 필드 설명
 
-|필드|타입|설명|제약|
-|---|---|---|---|
-|`x`, `y`|number|캔버스 좌표|0 이상|
-|`color`|string|선 색상|hex 형식 (#000000)|
-|`width`|number|선 굵기|1-10|
-|`timestamp`|number|이벤트 발생 시각|milliseconds|
-|`data`|string|Fabric.js toJSON() 결과|-|
+| 필드          | 타입     | 설명                    | 조건               |
+| ----------- | ------ | --------------------- | ---------------- |
+| `x`, `y`    | number | 캔버스 좌표                | 0 이상             |
+| `color`     | string | 선 색상                  | hex 형식 (#000000) |
+| `width`     | number | 선 굵기                  | 1-10             |
+| `timestamp` | number | 이벤트 발생 시각             | milliseconds     |
+| `data`      | string | Fabric.js toJSON() 결과 | -                |
 
 ### 스냅샷 시나리오
+
+#### 동작 방식
+
+1. **새 사용자 입장**: `room:join` 요청
+2. **서버 응답**: `room:joined` (참가자 목록 포함)
+3. **기존 참가자 알림**: `user:joined` 브로드캐스트
+4. **호스트가 스냅샷 준비**: 현재 캔버스를 `Fabric.js toJSON()`으로 직렬화
+5. **스냅샷 전송**: `whiteboard:snapshot` 이벤트로 새 참가자에게만 전달
+6. **새 참가자**: 받은 JSON 데이터로 캔버스 복원
 
 ```mermaid
 sequenceDiagram
