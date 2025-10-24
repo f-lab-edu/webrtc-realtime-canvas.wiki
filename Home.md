@@ -108,7 +108,7 @@ sequenceDiagram
     Note over A,B: P2P 미디어 연결
 ```
 
-> [SDP (Session Description Protocol: 멀티미디어 세션 파라미터를 협상하는 프로토콜)](https://ko.wikipedia.org/wiki/%EC%84%B8%EC%85%98_%EA%B8%B0%EC%88%A0_%ED%94%84%EB%A1%9C%ED%86%A0%EC%BD%9C)[^1]
+> [SDP (Session Description Protocol: 멀티미디어 세션 파라미터를 협상하는 프로토콜)](https://ko.wikipedia.org/wiki/%EC%84%B8%EC%85%98_%EA%B8%B0%EC%88%A0_%ED%94%84%EB%A1%9C%ED%86%A0%EC%BD%9C)
 ### 2. 화이트보드 업데이트 흐름
 
 ```mermaid
@@ -199,4 +199,3 @@ sequenceDiagram
 - [Socket.io](https://socket.io/docs/v4/)
 - [MDN WebRTC](https://developer.mozilla.org/ko/docs/Web/API/WebRTC_API)
 
-[^1]: https://developer.mozilla.org/ko/docs/Glossary/SDP
