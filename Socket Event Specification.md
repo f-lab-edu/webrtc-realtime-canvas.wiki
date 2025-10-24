@@ -12,7 +12,7 @@
 
 ## 1. 방 관리 (Room Management)
 
-참가자 입/퇴장 및 방 상태 동기화.
+참가자 입장/퇴장 및 방 상태 동기화.
 
 |이벤트|방향|설명|Request|Response|
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ WebRTC P2P 연결 수립 과정.
 
 **단계별 동작**
 
-1. **Offer 생성 및 전달**: User A가 RTCPeerConnection을 생성하고 SDP Offer를 서버를 통해 User B에게 전송
+1. **Offer 생성 및 전달**: User A가 RTCPeerConnection[^1]을 생성하고 SDP Offer를 서버를 통해 User B에게 전송
 2. **Answer 생성 및 응답**: User B가 Offer를 수신하고 SDP Answer를 생성하여 User A에게 반환
 3. **ICE Candidate 교환**: 양측이 네트워크 경로 정보(ICE Candidate)를 수집하여 상대방에게 전송
 4. **P2P 연결 수립**: ICE 협상 완료 후 클라이언트 간 직접 미디어 스트림 전송
@@ -178,8 +178,16 @@ sequenceDiagram
 
 **media:screen-share**
 
-1. `enabled: true`: 비디오 트랙을 화면 공유 트랙으로 교체 (`replaceTrack`)
-2. `enabled: false`: 다시 웹캠 트랙으로 복원
+화면 공유는 비디오 트랙을 교체하는 방식으로 구현.
+기존 P2P 연결 유지하며 트랙만 변경.
+
+1. **화면 공유 시작** (`enabled: true`):
+    - `navigator.mediaDevices.getDisplayMedia()` 호출
+    - 획득한 화면 공유 트랙을 `RTCRtpSender.replaceTrack()`으로 교체
+    - 웹캠 트랙은 메모리에 보관 (복원용)
+2. **화면 공유 종료** (`enabled: false`):
+    - 보관된 웹캠 트랙을 `replaceTrack()`으로 복원
+    - 화면 공유 트랙 정리 (`track.stop()`)
 
 ```mermaid
 sequenceDiagram
@@ -239,6 +247,22 @@ sequenceDiagram
 |`NOT_HOST`|`whiteboard:error`|호스트 권한 필요|권한 안내|
 |`SERVER_ERROR`|`room:error`|서버 내부 오류|재시도 안내|
 
+### 에러 처리 플로우
+
+클라이언트의 요청에 대한 서버 검증 및 에러 응답 시나리오.
+
+**처리 원칙**
+
+- **즉시 응답**: 검증 실패 시 요청 처리 전 에러 반환
+- **명확한 코드**: 각 에러 상황마다 고유한 `code` 값으로 클라이언트 분기 처리 지원
+- **복구 가능성**: 대응 방법을 `message`에 포함하여 사용자 액션 유도
+
+**시나리오별 동작**
+
+1. **방 입장 성공**: 유효한 `roomId`로 요청 시 `room:joined` 응답
+2. **방 없음**: 존재하지 않는 `roomId` 입력 시 `ROOM_NOT_FOUND` 에러 → 클라이언트는 방 생성 UI 표시
+3. **방 가득참**: 4명 초과 입장 시 `ROOM_FULL` 에러 → 다른 방 추천 또는 대기열 안내
+4. **권한 없음**: 호스트가 아닌 사용자의 `whiteboard:clear` 시도 시 `NOT_HOST` 에러 → 호스트 권한 안내
 
 ```mermaid
 sequenceDiagram
@@ -298,3 +322,5 @@ sequenceDiagram
 
 - [Socket.io Documentation](https://socket.io/docs/v4/)
 - [Socket.io Emit Cheatsheet](https://socket.io/docs/v4/emit-cheatsheet/)
+
+[^1]: https://developer.mozilla.org/ko/docs/Web/API/RTCPeerConnection/RTCPeerConnection
