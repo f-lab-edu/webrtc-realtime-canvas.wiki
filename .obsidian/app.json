@@ -1,0 +1,14 @@
+{
+  "livePreview": true,
+  "tabSize": 2,
+  "alwaysUpdateLinks": true,
+  "showUnsupportedFiles": true,
+  "promptDelete": false,
+  "spellcheck": false,
+  "attachmentFolderPath": "./attachments",
+  "userIgnoreFilters": [
+    ".obsidian"
+  ],
+  "newFileLocation": "current",
+  "showLineNumber": true
+}

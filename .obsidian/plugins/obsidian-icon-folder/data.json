@@ -1,0 +1,80 @@
+{
+  "settings": {
+    "migrated": 6,
+    "iconPacksPath": ".obsidian/icons",
+    "fontSize": 16,
+    "emojiStyle": "native",
+    "iconColor": null,
+    "recentlyUsedIcons": [
+      "LiPaperclip",
+      "TiTemplate",
+      "LiListChecks",
+      "LiList",
+      "BoBxsErrorAlt"
+    ],
+    "recentlyUsedIconsSize": 5,
+    "rules": [],
+    "extraMargin": {
+      "top": 0,
+      "right": 4,
+      "bottom": 0,
+      "left": 0
+    },
+    "iconInTabsEnabled": false,
+    "iconInTitleEnabled": false,
+    "iconInFrontmatterEnabled": false,
+    "iconsBackgroundCheckEnabled": false,
+    "iconsInNotesEnabled": true,
+    "iconIdentifier": ":",
+    "iconInTitlePosition": "above",
+    "iconInFrontmatterFieldName": "icon",
+    "iconColorInFrontmatterFieldName": "iconColor",
+    "iconsInLinksEnabled": true,
+    "debugMode": false,
+    "lucideIconPackType": "native",
+    "useInternalPlugins": false
+  },
+  "Archive": {
+    "iconName": "LiLibrary",
+    "iconColor": "#feef90"
+  },
+  "Project": {
+    "iconName": "BoBxsFlagAlt",
+    "iconColor": "#8bd8fe"
+  },
+  "Resource": {
+    "iconName": "LiBookOpen",
+    "iconColor": "#fe8686"
+  },
+  "Area": {
+    "iconName": "LiBox",
+    "iconColor": "#70ff81"
+  },
+  "Project/AlzaKorea/요구사항/ALZA 요구사항 정리.md": "IbTarget",
+  "Project/ReviewNavi/관리 페이지/요구사항.md": "TiTargetArrow",
+  "Project/wishKet/영화 통계 엑셀 처리/계약 이후 개발/사이트 접근 정보.md": "ℹ",
+  "Project/wishKet/영화 통계 엑셀 처리/계약 이후 개발/작업 일지.md": "BoBxsError",
+  "Project/ReviewNavi/메일 발송기/요구사항/요구사항 List.md": "TiTargetArrow",
+  "Project/ReviewNavi/메일 발송기/bugs/bug lists.md": {
+    "iconName": "LiBug",
+    "iconColor": "#ff0000"
+  },
+  "Project/씨드컨설팅/기능/기능 정리.md": "ℹ",
+  "Project/wishKet/영화 통계 엑셀 처리/프로젝트 drop.md": {
+    "iconName": "BoBxsErrorAlt",
+    "iconColor": "#ff0000"
+  },
+  "Resource/Programming Note/개발 공부/Language/Flutter/widgets/widgets list.md": "LiList",
+  "Resource/Programming Note/개발 공부/Language/Flutter/troubleshooting/list.md": {
+    "iconName": "LiListChecks",
+    "iconColor": "#04ff00"
+  },
+  "templates": {
+    "iconName": "TiTemplate",
+    "iconColor": "#a940b0"
+  },
+  "Clippings": {
+    "iconName": "LiPaperclip",
+    "iconColor": "#7958fe"
+  }
+}
