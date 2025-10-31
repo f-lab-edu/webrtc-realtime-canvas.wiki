@@ -1,15 +1,12 @@
 # WebRTC 실시간 협업 서비스
-
-2-4명 소규모 팀을 위한 화상 회의 및 화이트보드 협업 서비스. 
+2-4 명 소규모 팀을 위한 화상 회의 및 화이트보드 협업 서비스.
 회원가입 없이 방 링크 공유로 즉시 시작.
 
 ## 프로젝트 목표
-
 - 여러 프로토콜과 기술 스택이 협업하는 실시간 통신 시스템 구축.
-- WebRTC, WebSocket, Canvas API를 통합하여 동작하는 전체 시스템 설계 및 구현.
+- WebRTC, WebSocket, Canvas API 를 통합하여 동작하는 전체 시스템 설계 및 구현.
 
 ## 기능
-
 - 웹캠/음성 화상 통화
 - 실시간 공유 화이트보드
 - 화면 공유
@@ -17,59 +14,34 @@
 ---
 
 ## 시스템 아키텍처
-
 ### 컴포넌트 구조
-
 ```mermaid
 graph TB
-
     subgraph Client["Next.js Client (Browser)"]
-
         UI["UI Layer<br/>(React)"]
-
         State["State Management<br/>(Context + Hooks)"]
-
         subgraph Comm["Communication Layer"]
-
             Socket["Socket.io Client"]
-
             WebRTC["SimplePeer (WebRTC)"]
-
             Canvas["Fabric.js (Canvas)"]
-
         end
-
         UI --- Comm
-
         State --- Comm
-
     end
-
     subgraph Server["Express + Socket.io Server"]
-
         Signal["시그널링<br/>(WebRTC 연결 협상)"]
-
         Board["화이트보드<br/>이벤트 중계"]
-
         Room["방 관리<br/>(메모리 기반)"]
-
     end
-
     Socket -.WebSocket.-Server
-
     WebRTC -.WebRTC P2P.-Server
-
     Canvas -.WebSocket.-Server
-
-    style Client fill:#e3f2fd
-
-    style Server fill:#fff3e0
-
-    style Comm fill:#f3e5f5
+%%    style Client fill:#e3f2fd
+%%    style Server fill:#fff3e0
+%%    style Comm fill:#f3e5f5
 ```
 
 ### 레이어별 책임
-
 | 레이어 | 기술 | 역할 |
 |--------|------|------|
 | UI | Next.js + shadcn/ui | 컴포넌트 렌더링, 사용자 입력 처리 |
@@ -81,9 +53,7 @@ graph TB
 ---
 
 ## 데이터 흐름
-
 ### 1. 참가자 입장 시퀀스
-
 ```mermaid
 sequenceDiagram
 
@@ -109,8 +79,8 @@ sequenceDiagram
 ```
 
 > [SDP (Session Description Protocol: 멀티미디어 세션 파라미터를 협상하는 프로토콜)](https://ko.wikipedia.org/wiki/%EC%84%B8%EC%85%98_%EA%B8%B0%EC%88%A0_%ED%94%84%EB%A1%9C%ED%86%A0%EC%BD%9C)
-### 2. 화이트보드 업데이트 흐름
 
+### 2. 화이트보드 업데이트 흐름
 ```mermaid
 sequenceDiagram
 
@@ -128,7 +98,6 @@ sequenceDiagram
 ```
 
 ### 3. 통신 프로토콜 분리
-
 **WebSocket (Socket.io)**
 - 시그널링: SDP/ICE 교환
 - 화이트보드: 그리기 이벤트
@@ -146,9 +115,7 @@ sequenceDiagram
 ---
 
 ## 기술 스택 선택
-
 ### 프론트엔드
-
 **Next.js + shadcn/ui**
 - 파일 기반 라우팅
 - Vercel 배포 간소화
@@ -160,21 +127,18 @@ sequenceDiagram
 - 커스텀 훅으로 재사용성 확보
 
 ### 백엔드
-
 **Express + Socket.io**
 - WebSocket 자동 폴백
 - 재연결 로직 내장
 - 방 기반 Event Broadcast
 
 ### WebRTC
-
 **SimplePeer**
 - WebRTC API 추상화
 - 브라우저 호환성 처리
 - 시그널링과 미디어 전송 분리
 
 ### 화이트보드
-
 **Fabric.js**
 - Canvas 객체 모델
 - 이벤트 시스템
@@ -189,13 +153,10 @@ sequenceDiagram
 ---
 
 ## 문서
-
 - TBD
 
 ## 참고 자료
-
 - [SimplePeer](https://github.com/feross/simple-peer)
 - [Fabric.js](http://fabricjs.com/docs/)
 - [Socket.io](https://socket.io/docs/v4/)
 - [MDN WebRTC](https://developer.mozilla.org/ko/docs/Web/API/WebRTC_API)
-
