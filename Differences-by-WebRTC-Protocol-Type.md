@@ -38,6 +38,6 @@
 - 이는 네트워크 토폴로지 [^1] 와 대역폭 활용 방식의 차이로 이어져 결과적으로 전체 시스템 비용 구조를 결정한다.
 
 ### 더 읽어보기
-- [[Why does WebRTC use the UDP protocol?]]
+- [[Why does WebRTC use the UDP protocol]]
 
 [^1]: 컴퓨터 네트워크의 요소들 (링크, 노드 등) 을 물리적으로 연결해 놓은 것, 또는 그 연결 방식을 말한다
