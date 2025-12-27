@@ -1,326 +1,581 @@
-# Socket.io 이벤트 명세
+# Socket Event Specification
 
-클라이언트-서버 간 실시간 통신 계약. 모든 이벤트는 JSON 형식.
-
-**표기법**
-
-- C→S: Client to Server
-- S→C: Server to Client
-- S→C*: Server to All Clients (broadcast, 송신자 제외)
+Socket.io 기반 시그널링 프로토콜 명세서.
+SFU(Mediasoup) 아키텍처 기반, 최대 100명 참가자 지원.
 
 ---
 
-## 1. 방 관리 (Room Management)
+## 목차
 
-참가자 입장/퇴장 및 방 상태 동기화.
+1. [방 관리 (Room)](#1-방-관리-room)
+2. [SFU 시그널링](#2-sfu-시그널링)
+3. [채팅 (Chat)](#3-채팅-chat)
+4. [화이트보드 (Whiteboard)](#4-화이트보드-whiteboard)
+5. [에러 처리](#5-에러-처리)
+6. [시퀀스 다이어그램](#6-시퀀스-다이어그램)
 
-|이벤트|방향|설명|Request|Response|
-|---|---|---|---|---|
-|`room:create`|C→S|새 방 생성|`{ userName: string }`|`room:created`|
-|`room:created`|S→C|방 생성 완료|-|`{ roomId: string, userId: string, userName: string }`|
-|`room:join`|C→S|기존 방 입장|`{ roomId: string, userName: string }`|`room:joined`|
-|`room:joined`|S→C|방 입장 완료|-|`{ roomId: string, userId: string, userName: string, participants: Array }`|
-|`user:joined`|S→C*|새 참가자 알림|-|`{ userId: string, userName: string, isHost: boolean }`|
-|`room:leave`|C→S|방 퇴장|`{ roomId: string }`|-|
-|`user:left`|S→C*|참가자 퇴장 알림|-|`{ userId: string, userName: string }`|
-|`room:error`|S→C|방 관련 에러|-|`{ code: string, message: string }`|
+---
 
-### participants(참가자) 구조
+## 1. 방 관리 (Room)
 
-```json
+### 1.1 방 참가
+
+#### `room:join`
+**방향**: 클라이언트 → 서버
+
+```javascript
+// 요청
+socket.emit("room:join", {
+  roomId: "abc123",
+  nickname: "홍길동"
+}, callback);
+
+// 응답 (성공)
 {
-  "userId": "string",
-  "userName": "string",
-  "isHost": "boolean",
-  "mediaState": {
-    "audio": "boolean",
-    "video": "boolean"
+  success: true,
+  participants: [
+    { socketId: "socket1", nickname: "김철수", isHost: true },
+    { socketId: "socket2", nickname: "이영희", isHost: false }
+  ],
+  hostSocketId: "socket1",
+  rtpCapabilities: { /* Mediasoup Router RTP Capabilities */ }
+}
+
+// 응답 (실패)
+{
+  error: "ROOM_FULL",
+  message: "방 정원(100명)이 초과되었습니다"
+}
+```
+
+#### `room:joined` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
+
+```javascript
+{
+  socketId: "socket3",
+  nickname: "박민수",
+  isHost: false
+}
+```
+
+### 1.2 방 퇴장
+
+#### `room:leave`
+**방향**: 클라이언트 → 서버
+
+```javascript
+socket.emit("room:leave", { roomId: "abc123" });
+```
+
+#### `room:participant-left` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
+
+```javascript
+{
+  socketId: "socket3",
+  nickname: "박민수"
+}
+```
+
+### 1.3 호스트 변경
+
+#### `room:host-changed` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 모든 참가자)
+
+```javascript
+{
+  newHostSocketId: "socket2",
+  newHostNickname: "이영희"
+}
+```
+
+---
+
+## 2. SFU 시그널링
+
+### 2.1 연결 수립 단계
+
+#### `sfu:get-router-rtp-capabilities`
+**방향**: 클라이언트 → 서버
+**목적**: Mediasoup Device 초기화에 필요한 코덱 정보 조회
+
+```javascript
+// 요청
+socket.emit("sfu:get-router-rtp-capabilities", {
+  roomId: "abc123"
+}, callback);
+
+// 응답
+{
+  rtpCapabilities: {
+    codecs: [
+      { mimeType: "audio/opus", ... },
+      { mimeType: "video/VP8", ... }
+    ],
+    headerExtensions: [...]
   }
 }
 ```
 
-### 에러 코드
+### 2.2 Transport 생성
 
-- `ROOM_NOT_FOUND`: 방이 존재하지 않음
-- `ROOM_FULL`: 방 정원 초과 (4명)
-- `INVALID_NAME`: 이름 형식 오류 (2-20자)
-- `INVALID_ROOM_ID`: roomId 형식 오류 (6자)
+#### `sfu:create-send-transport`
+**방향**: 클라이언트 → 서버
+**목적**: 미디어 송신용 WebRTC Transport 생성
 
----
+```javascript
+// 요청
+socket.emit("sfu:create-send-transport", {
+  roomId: "abc123"
+}, callback);
 
-## 2. WebRTC 시그널링 (Signaling)
-
-P2P 연결 수립을 위한 메타데이터 중계. 서버는 단순 전달만 수행.
-
-| 이벤트                    | 방향    | 설명               | Payload                                                                 |
-| ---------------------- | ----- | ---------------- | ----------------------------------------------------------------------- |
-| `signal:offer`         | C→S→C | Offer SDP 전달     | `{ to: string, from: string, signal: { type: "offer", sdp: string } }`  |
-| `signal:answer`        | C→S→C | Answer SDP 전달    | `{ to: string, from: string, signal: { type: "answer", sdp: string } }` |
-| `signal:ice-candidate` | C→S→C | ICE Candidate 전달 | `{ to: string, from: string, candidate: Object }`                       |
-
-### ICE Candidate 구조
-
-```json
+// 응답
 {
-  "candidate": "string",
-  "sdpMLineIndex": "number",
-  "sdpMid": "string"
+  id: "transport-uuid-123",
+  iceParameters: { /* ICE 파라미터 */ },
+  iceCandidates: [ /* ICE 후보 목록 */ ],
+  dtlsParameters: { /* DTLS 파라미터 */ }
 }
 ```
 
-### 시그널링 흐름
+#### `sfu:create-recv-transport`
+**방향**: 클라이언트 → 서버
+**목적**: 미디어 수신용 WebRTC Transport 생성
 
-WebRTC P2P 연결 수립 과정. 
-서버는 시그널링 데이터를 중계만 하며 미디어 스트림은 관여하지 않음.
-
-**단계별 동작**
-
-1. **Offer 생성 및 전달**: User A가 RTCPeerConnection[^1]을 생성하고 SDP Offer를 서버를 통해 User B에게 전송
-2. **Answer 생성 및 응답**: User B가 Offer를 수신하고 SDP Answer를 생성하여 User A에게 반환
-3. **ICE Candidate 교환**: 양측이 네트워크 경로 정보(ICE Candidate)를 수집하여 상대방에게 전송
-4. **P2P 연결 수립**: ICE 협상 완료 후 클라이언트 간 직접 미디어 스트림 전송
-
-**서버 역할 제한**: 시그널링 메시지는 서버를 거치지만, 연결 수립 후 미디어 데이터는 Peer 간 직접 전송 (서버 대역폭 절약)
-
-```mermaid
-sequenceDiagram
-    participant A as User A
-    participant S as Server
-    participant B as User B
-    
-    A->>S: signal:offer
-    S->>B: signal:offer
-    
-    B->>S: signal:answer
-    S->>A: signal:answer
-    
-    A->>S: signal:ice-candidate
-    S->>B: signal:ice-candidate
-    
-    B->>S: signal:ice-candidate
-    S->>A: signal:ice-candidate
-    
-    Note over A,B: P2P Connection Established
+```javascript
+// 요청 및 응답 형식은 sfu:create-send-transport와 동일
 ```
 
----
+#### `sfu:connect-transport`
+**방향**: 클라이언트 → 서버
+**목적**: Transport DTLS 연결 수립
 
-## 3. 화이트보드 동기화 (Whiteboard)
+```javascript
+// 요청
+socket.emit("sfu:connect-transport", {
+  transportId: "transport-uuid-123",
+  dtlsParameters: { /* 클라이언트 DTLS 파라미터 */ }
+}, callback);
 
-실시간 그리기 이벤트. 클라이언트는 16ms throttle 적용.
-
-| 이벤트                     | 방향     | 설명            | Payload                                                                                                     |
-| ----------------------- | ------ | ------------- | ----------------------------------------------------------------------------------------------------------- |
-| `whiteboard:draw:start` | C→S→C* | 그리기 시작        | `{ roomId: string, userId: string, x: number, y: number, color: string, width: number, timestamp: number }` |
-| `whiteboard:draw:move`  | C→S→C* | 그리기 진행        | `{ roomId: string, userId: string, x: number, y: number, timestamp: number }`                               |
-| `whiteboard:draw:end`   | C→S→C* | 그리기 종료        | `{ roomId: string, userId: string, timestamp: number }`                                                     |
-| `whiteboard:clear`      | C→S→C* | 전체 지우기 (호스트만) | `{ roomId: string, userId: string }`                                                                        |
-| `whiteboard:snapshot`   | C→S→C  | 현재 상태 전달      | `{ to: string, data: string }` (Fabric.js JSON)                                                             |
-| `whiteboard:error`      | S→C    | 권한 에러         | `{ code: "NOT_HOST", message: string }`                                                                     |
-
-### 필드 설명
-
-| 필드          | 타입     | 설명                    | 조건               |
-| ----------- | ------ | --------------------- | ---------------- |
-| `x`, `y`    | number | 캔버스 좌표                | 0 이상             |
-| `color`     | string | 선 색상                  | hex 형식 (#000000) |
-| `width`     | number | 선 굵기                  | 1-10             |
-| `timestamp` | number | 이벤트 발생 시각             | milliseconds     |
-| `data`      | string | Fabric.js toJSON() 결과 | -                |
-
-### 스냅샷 시나리오
-
-#### 동작 방식
-
-1. **새 사용자 입장**: `room:join` 요청
-2. **서버 응답**: `room:joined` (참가자 목록 포함)
-3. **기존 참가자 알림**: `user:joined` 브로드캐스트
-4. **호스트가 스냅샷 준비**: 현재 캔버스를 `Fabric.js toJSON()`으로 직렬화
-5. **스냅샷 전송**: `whiteboard:snapshot` 이벤트로 새 참가자에게만 전달
-6. **새 참가자**: 받은 JSON 데이터로 캔버스 복원
-
-```mermaid
-sequenceDiagram
-    participant N as New User
-    participant S as Server
-    participant H as Host
-    
-    N->>S: room:join
-    S->>N: room:joined
-    S->>H: user:joined
-    
-    Note over H: 스냅샷 준비
-    H->>S: whiteboard:snapshot
-    S->>N: whiteboard:snapshot
+// 응답
+{ success: true }
 ```
 
----
+### 2.3 미디어 송신 (Produce)
 
-## 4. 미디어 제어 (Media Control)
+#### `sfu:produce`
+**방향**: 클라이언트 → 서버
+**목적**: Producer 생성 (비디오/오디오 트랙 송신 시작)
 
-음소거, 비디오 끄기 등 상태 변경. 실제 스트림 제어는 P2P에서 발생.
+```javascript
+// 요청
+socket.emit("sfu:produce", {
+  transportId: "transport-uuid-123",
+  kind: "video",  // "audio" | "video"
+  rtpParameters: { /* RTP 파라미터 */ },
+  appData: {
+    isScreenShare: false,
+    nickname: "홍길동"
+  }
+}, callback);
 
-|이벤트|방향|설명|Payload|
-|---|---|---|---|
-|`media:toggle`|C→S→C*|미디어 상태 변경|`{ roomId: string, userId: string, type: "audio"\|"video", enabled: boolean }`|
-|`media:screen-share`|C→S→C*|화면 공유 토글|`{ roomId: string, userId: string, enabled: boolean }`|
-
-### 동작 방식
-
-**media:toggle**
-
-로컬 제어와 원격 알림이 분리된 비동기 프로세스.
-미디어 트랙은 P2P로 직접 전송되므로 서버 개입 없이 즉시 차단 가능.
-
-1. **로컬 즉시 제어**: 클라이언트가 `track.enabled = false` 실행 (WebRTC 트랙 전송 중단)
-2. **서버 알림**: `media:toggle` 이벤트로 상태 변경 브로드캐스트
-3. **원격 UI 업데이트**: 다른 참가자는 음소거/비디오 끄기 아이콘 표시 (스트림은 이미 중단됨)
-
-**media:screen-share**
-
-화면 공유는 비디오 트랙을 교체하는 방식으로 구현.
-기존 P2P 연결 유지하며 트랙만 변경.
-
-1. **화면 공유 시작** (`enabled: true`):
-    - `navigator.mediaDevices.getDisplayMedia()` 호출
-    - 획득한 화면 공유 트랙을 `RTCRtpSender.replaceTrack()`으로 교체
-    - 웹캠 트랙은 메모리에 보관 (복원용)
-2. **화면 공유 종료** (`enabled: false`):
-    - 보관된 웹캠 트랙을 `replaceTrack()`으로 복원
-    - 화면 공유 트랙 정리 (`track.stop()`)
-
-```mermaid
-sequenceDiagram
-    participant A as User A
-    participant S as Server
-    participant B as User B
-    
-    Note over A: 로컬 오디오 off
-    A->>A: track.enabled = false
-    
-    A->>S: media:toggle<br/>(audio: false)
-    S->>B: media:toggle<br/>(audio: false)
-    
-    Note over B: UI 업데이트<br/>(음소거 아이콘)
-```
-
----
-
-## 연결 상태 관리
-
-|이벤트|방향|설명|Payload|
-|---|---|---|---|
-|`ping`|C→S|연결 확인|`{}`|
-|`pong`|S→C|응답|`{ timestamp: number }`|
-|`disconnect`|자동|연결 끊김 (Socket.io 내장)|`{ reason: string }`|
-|`reconnect`|자동|재연결 성공 (Socket.io 내장)|-|
-
-### 클라이언트 재연결 전략
-
-1. `disconnect` 이벤트 수신
-2. Socket.io 자동 재연결 시도 (지수 백오프)
-3. `reconnect` 이벤트 수신
-4. `room:join` 재전송으로 방 재입장
-
----
-
-## 에러 처리
-
-### 공통 에러 응답 형식
-
-```json
+// 응답
 {
-  "code": "string",
-  "message": "string",
-  "details": "any (optional)"
+  id: "producer-uuid-456"
 }
 ```
 
-### 에러 코드 전체 목록
+#### `sfu:new-producer` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
+**목적**: 새로운 Producer 생성 알림
 
-|코드|이벤트|의미|대응|
-|---|---|---|---|
-|`ROOM_NOT_FOUND`|`room:error`|방이 존재하지 않음|방 생성 유도|
-|`ROOM_FULL`|`room:error`|방 정원 초과 (4명)|다른 방 안내|
-|`INVALID_NAME`|`room:error`|이름 형식 오류|재입력 요청 (2-20자)|
-|`INVALID_ROOM_ID`|`room:error`|roomId 형식 오류|재입력 요청 (6자)|
-|`NOT_HOST`|`whiteboard:error`|호스트 권한 필요|권한 안내|
-|`SERVER_ERROR`|`room:error`|서버 내부 오류|재시도 안내|
+```javascript
+{
+  producerId: "producer-uuid-456",
+  producerSocketId: "socket3",
+  kind: "video",
+  appData: {
+    isScreenShare: false,
+    nickname: "홍길동"
+  }
+}
+```
 
-### 에러 처리 플로우
+#### `sfu:pause-producer`
+**방향**: 클라이언트 → 서버
+**목적**: Producer 일시정지 (음소거, 비디오 끄기)
 
-클라이언트의 요청에 대한 서버 검증 및 에러 응답 시나리오.
+```javascript
+// 요청
+socket.emit("sfu:pause-producer", {
+  producerId: "producer-uuid-456"
+}, callback);
 
-**처리 원칙**
+// 응답
+{ success: true }
+```
 
-- **즉시 응답**: 검증 실패 시 요청 처리 전 에러 반환
-- **명확한 코드**: 각 에러 상황마다 고유한 `code` 값으로 클라이언트 분기 처리 지원
-- **복구 가능성**: 대응 방법을 `message`에 포함하여 사용자 액션 유도
+#### `sfu:producer-paused` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
 
-**시나리오별 동작**
+```javascript
+{
+  producerId: "producer-uuid-456",
+  producerSocketId: "socket3"
+}
+```
 
-1. **방 입장 성공**: 유효한 `roomId`로 요청 시 `room:joined` 응답
-2. **방 없음**: 존재하지 않는 `roomId` 입력 시 `ROOM_NOT_FOUND` 에러 → 클라이언트는 방 생성 UI 표시
-3. **방 가득참**: 4명 초과 입장 시 `ROOM_FULL` 에러 → 다른 방 추천 또는 대기열 안내
-4. **권한 없음**: 호스트가 아닌 사용자의 `whiteboard:clear` 시도 시 `NOT_HOST` 에러 → 호스트 권한 안내
+#### `sfu:resume-producer`
+**방향**: 클라이언트 → 서버
+**목적**: Producer 재개
+
+```javascript
+// 요청
+socket.emit("sfu:resume-producer", {
+  producerId: "producer-uuid-456"
+}, callback);
+
+// 응답
+{ success: true }
+```
+
+#### `sfu:producer-resumed` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
+
+```javascript
+{
+  producerId: "producer-uuid-456",
+  producerSocketId: "socket3"
+}
+```
+
+#### `sfu:close-producer`
+**방향**: 클라이언트 → 서버
+**목적**: Producer 종료 (카메라 완전 끄기)
+
+```javascript
+// 요청
+socket.emit("sfu:close-producer", {
+  producerId: "producer-uuid-456"
+}, callback);
+
+// 응답
+{ success: true }
+```
+
+#### `sfu:producer-closed` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 다른 참가자들)
+
+```javascript
+{
+  producerId: "producer-uuid-456",
+  producerSocketId: "socket3",
+  kind: "video",
+  appData: { isScreenShare: false }
+}
+```
+
+### 2.4 미디어 수신 (Consume)
+
+#### `sfu:get-producers`
+**방향**: 클라이언트 → 서버
+**목적**: 방의 다른 참가자들의 Producer 목록 조회
+
+```javascript
+// 요청
+socket.emit("sfu:get-producers", {
+  roomId: "abc123"
+}, callback);
+
+// 응답
+{
+  producers: [
+    {
+      producerId: "producer-uuid-111",
+      producerSocketId: "socket1",
+      kind: "video",
+      appData: { nickname: "김철수" }
+    },
+    {
+      producerId: "producer-uuid-222",
+      producerSocketId: "socket1",
+      kind: "audio",
+      appData: { nickname: "김철수" }
+    }
+  ]
+}
+```
+
+#### `sfu:consume`
+**방향**: 클라이언트 → 서버
+**목적**: Consumer 생성 (다른 참가자의 미디어 수신)
+
+```javascript
+// 요청
+socket.emit("sfu:consume", {
+  roomId: "abc123",
+  producerId: "producer-uuid-111",
+  rtpCapabilities: { /* 클라이언트 RTP Capabilities */ }
+}, callback);
+
+// 응답
+{
+  id: "consumer-uuid-789",
+  producerId: "producer-uuid-111",
+  kind: "video",
+  rtpParameters: { /* RTP 파라미터 */ }
+}
+```
+
+#### `sfu:consume-with-transport`
+**방향**: 클라이언트 → 서버
+**목적**: Consumer 생성 (Transport ID 명시적 지정)
+
+```javascript
+// 요청
+socket.emit("sfu:consume-with-transport", {
+  roomId: "abc123",
+  transportId: "transport-uuid-recv",
+  producerId: "producer-uuid-111",
+  rtpCapabilities: { /* 클라이언트 RTP Capabilities */ }
+}, callback);
+
+// 응답
+{
+  id: "consumer-uuid-789",
+  producerId: "producer-uuid-111",
+  kind: "video",
+  rtpParameters: { /* RTP 파라미터 */ },
+  appData: { isScreenShare: false }
+}
+```
+
+#### `sfu:resume-consumer`
+**방향**: 클라이언트 → 서버
+**목적**: Consumer 재개 (Consumer는 기본 일시정지 상태로 생성됨)
+
+```javascript
+// 요청
+socket.emit("sfu:resume-consumer", {
+  consumerId: "consumer-uuid-789"
+}, callback);
+
+// 응답
+{ success: true }
+```
+
+---
+
+## 3. 채팅 (Chat)
+
+### 3.1 메시지 전송
+
+#### `chat:message`
+**방향**: 클라이언트 → 서버
+
+```javascript
+// 요청
+socket.emit("chat:message", {
+  roomId: "abc123",
+  message: "안녕하세요!"
+});
+```
+
+#### `chat:message` (브로드캐스트)
+**방향**: 서버 → 클라이언트 (방의 모든 참가자)
+
+```javascript
+{
+  socketId: "socket3",
+  nickname: "홍길동",
+  message: "안녕하세요!",
+  timestamp: 1703657600000
+}
+```
+
+---
+
+## 4. 화이트보드 (Whiteboard)
+
+### 4.1 그리기 이벤트
+
+#### `whiteboard:event`
+**방향**: 클라이언트 ↔ 서버 (양방향)
+
+```javascript
+// 요청 (그리기 이벤트)
+socket.emit("whiteboard:event", {
+  roomId: "abc123",
+  type: "path:created",  // "object:modified", "object:removed", etc.
+  data: { /* Fabric.js 객체 JSON */ }
+});
+
+// 브로드캐스트 (다른 참가자에게)
+{
+  socketId: "socket3",
+  type: "path:created",
+  data: { /* Fabric.js 객체 JSON */ }
+}
+```
+
+### 4.2 스냅샷 요청
+
+#### `whiteboard:snapshot:request`
+**방향**: 클라이언트 → 서버
+
+```javascript
+socket.emit("whiteboard:snapshot:request", {
+  roomId: "abc123"
+});
+```
+
+#### `whiteboard:snapshot:response`
+**방향**: 서버 → 클라이언트
+
+```javascript
+{
+  snapshot: { /* Fabric.js Canvas JSON */ }
+}
+```
+
+### 4.3 캔버스 초기화
+
+#### `whiteboard:clear`
+**방향**: 클라이언트 → 서버 (호스트만 가능)
+
+```javascript
+socket.emit("whiteboard:clear", {
+  roomId: "abc123"
+});
+```
+
+---
+
+## 5. 에러 처리
+
+### 5.1 에러 코드
+
+| 코드 | 설명 | 대응 방안 |
+|------|------|----------|
+| `ROOM_NOT_FOUND` | 존재하지 않는 방 | 방 재생성 또는 사용자에게 알림 |
+| `ROOM_FULL` | 방 정원(100명) 초과 | 사용자에게 알림 |
+| `INVALID_NICKNAME` | 유효하지 않은 닉네임 | 닉네임 재입력 요청 |
+| `TRANSPORT_NOT_FOUND` | Transport가 존재하지 않음 | Transport 재생성 |
+| `PRODUCER_NOT_FOUND` | Producer가 존재하지 않음 | Producer 재생성 |
+| `CONSUMER_NOT_FOUND` | Consumer가 존재하지 않음 | Consumer 재생성 |
+| `INVALID_RTP_CAPABILITIES` | 지원하지 않는 코덱 | 클라이언트에 에러 표시 |
+| `ALREADY_PRODUCING` | 이미 해당 종류의 Producer 존재 | 기존 Producer 종료 후 재생성 |
+| `NOT_HOST` | 호스트 권한 필요 | 권한 에러 표시 |
+
+### 5.2 에러 응답 형식
+
+```javascript
+{
+  error: "ERROR_CODE",
+  message: "상세 에러 메시지"
+}
+```
+
+---
+
+## 6. 시퀀스 다이어그램
+
+### 6.1 방 참가 및 SFU 초기화
 
 ```mermaid
 sequenceDiagram
     participant C as Client
     participant S as Server
-    
-    %% 정상 케이스
-    C->>S: room:join<br/>(valid roomId)
-    S->>C: room:joined
-    
-    %% 방 없음
-    C->>S: room:join<br/>(invalid roomId)
-    S->>C: room:error<br/>(ROOM_NOT_FOUND)
-    
-    %% 방 가득참
-    C->>S: room:join<br/>(full room)
-    S->>C: room:error<br/>(ROOM_FULL)
-    
-    %% 권한 없음
-    C->>S: whiteboard:clear<br/>(not host)
-    S->>C: whiteboard:error<br/>(NOT_HOST)
+    participant M as Mediasoup
+
+    C->>S: room:join (roomId, nickname)
+    S->>M: Router 생성 (없는 경우)
+    S->>C: room:joined (participants, rtpCapabilities)
+    S->>Others: room:participant-joined
+
+    C->>C: Device.load(rtpCapabilities)
+    C->>S: sfu:create-send-transport
+    S->>M: createWebRtcTransport
+    S->>C: transport 파라미터
+
+    C->>S: sfu:create-recv-transport
+    S->>M: createWebRtcTransport
+    S->>C: transport 파라미터
+```
+
+### 6.2 미디어 송신 (Produce)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+    participant O as Other Clients
+
+    C->>C: getUserMedia()
+    C->>S: sfu:connect-transport (dtlsParameters)
+    S->>C: success
+
+    C->>S: sfu:produce (kind, rtpParameters)
+    S->>C: producerId
+    S->>O: sfu:new-producer
+```
+
+### 6.3 미디어 수신 (Consume)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+
+    S->>C: sfu:new-producer (producerId)
+    C->>S: sfu:consume (producerId, rtpCapabilities)
+    S->>C: consumer 파라미터
+
+    C->>C: recvTransport.consume()
+    C->>S: sfu:resume-consumer
+    S->>C: success
+```
+
+### 6.4 방 퇴장
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+    participant O as Other Clients
+
+    C->>S: room:leave
+    S->>S: SFU 리소스 정리 (Producers, Consumers, Transports)
+    S->>O: sfu:producer-closed (각 Producer에 대해)
+    S->>O: room:participant-left
 ```
 
 ---
 
-## 테스트 체크리스트
+## 7. 참고 사항
 
-### 정상 흐름
+### 7.1 이벤트 접두사 규칙
 
-- [ ] 방 생성 및 roomId 수신
-- [ ] 방 입장 및 participants 목록 수신
-- [ ] 다른 참가자의 입장 알림 수신
-- [ ] WebRTC Offer/Answer 교환
-- [ ] ICE Candidate 교환
-- [ ] 화이트보드 그리기 동기화
-- [ ] 미디어 상태 변경 알림
-- [ ] 화면 공유 토글
-- [ ] 방 퇴장 및 알림
+| 접두사 | 용도 |
+|--------|------|
+| `room:` | 방 관리 (입장, 퇴장, 호스트 변경) |
+| `sfu:` | SFU 시그널링 (Transport, Producer, Consumer) |
+| `chat:` | 채팅 |
+| `whiteboard:` | 화이트보드 |
 
-### 에러 케이스
+### 7.2 P2P 시그널링 (제거됨)
 
-- [ ] 존재하지 않는 방 입장 시도
-- [ ] 가득 찬 방 입장 시도
-- [ ] 잘못된 이름 형식
-- [ ] 호스트가 아닌 유저의 clear 시도
-- [ ] 네트워크 단절 및 재연결
+다음 이벤트들은 SFU 전환으로 제거됨:
+- `signal:offer` - SFU가 중계하므로 불필요
+- `signal:answer` - SFU가 중계하므로 불필요
+- `signal:ice-candidate` - Mediasoup Transport가 처리
 
-### 성능
+### 7.3 재연결 전략
 
-- [ ] draw:move 이벤트가 16ms 단위로 제한되는지
-- [ ] 4명 동시 그리기 시 지연 측정
-- [ ] ping 응답 시간 측정
-
----
-
-## 참고 자료
-
-- [Socket.io Documentation](https://socket.io/docs/v4/)
-- [Socket.io Emit Cheatsheet](https://socket.io/docs/v4/emit-cheatsheet/)
-
-[^1]: https://developer.mozilla.org/ko/docs/Web/API/RTCPeerConnection/RTCPeerConnection
+네트워크 불안정 시 재연결 순서:
+1. Socket.io 재연결 (자동)
+2. `sfu:get-router-rtp-capabilities` 재조회
+3. Transport 재생성 (`sfu:create-send/recv-transport`)
+4. Producer 재생성 (`sfu:produce`)
+5. Consumer 재생성 (`sfu:consume`)
