@@ -4,7 +4,7 @@ AWS t3.small 환경에서 Mediasoup SFU 부하 테스트 결과.
 
 - **테스트 일자**: 2025-12-22 ~ 2025-12-23
 - **테스트 플랫폼**: [Loadero](https://loadero.com) (WebRTC 부하 테스트 SaaS)
-- **분석 도구**: 커스텀 RoomTrafficLogger + v8-profiler-next
+- **분석 도구**: 커스텀 트래픽 로거 + v8-profiler-next
 
 ---
 
