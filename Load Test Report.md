@@ -22,19 +22,10 @@ AWS t3.small 환경에서 Mediasoup SFU 부하 테스트 결과.
 
 ### 1.2 테스트 환경 제약
 
-Loadero 클라우드 테스트를 위해 **Cloudflare Tunnel** 사용.
+Loadero HTTPS 요구사항으로 **Cloudflare Tunnel** 사용 (UDP 미지원 → RTP over TCP).
 
-**Cloudflare Tunnel을 사용한 이유**:
-- WebRTC `getUserMedia()` API는 **HTTPS (Secure Context)**에서만 동작
-- AWS 인스턴스에 HTTP로 직접 접근 시 카메라/마이크 권한 차단
-
-**제약사항**:
-- Cloudflare Tunnel은 **UDP를 지원하지 않음**
-- WebRTC 미디어가 **RTP over TCP**로 전송됨
-- UDP 대비 높은 지연과 Jitter 발생
-
-> 이 보고서의 Jitter 수치는 TCP fallback의 영향을 받은 결과입니다.
-> 실제 프로덕션 환경(UDP 사용)에서는 훨씬 나은 성능이 예상됩니다.
+> ⚠️ 이 보고서의 Jitter 수치는 TCP fallback 영향을 받은 결과입니다.
+> 상세 환경 구성은 [[Load-Testing-Tools]] 참조.
 
 ### 1.3 테스트 시나리오
 
@@ -179,8 +170,7 @@ Loadero 클라우드 테스트를 위해 **Cloudflare Tunnel** 사용.
 ## 7. 참고 자료
 
 - [Mediasoup 공식 문서](https://mediasoup.org/documentation/v3/)
-- [Loadero WebRTC 테스트 플랫폼](https://loadero.com)
-- [Cloudflare Tunnel 문서](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/)
+- [[Load-Testing-Tools]] - 테스트 환경 구성 가이드
 
 ---
 
