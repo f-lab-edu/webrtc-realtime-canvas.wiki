@@ -85,37 +85,15 @@
 - mediasoup 설정에서 announcedIp를 환경 변수로 설정
 - 배포 환경에 맞게 조정 가능해짐
 - TCP fallback 활성화로 UDP 차단 환경 대응
-- 단, TCP 사용 시 지연 증가하므로 프로덕션에서는 UDP 환경 권장
+- 단, TCP 사용 시 지연 증가하므로 프로덕션에서는 UDP 환경 필수
 
 ---
 
-## 3. RTP 통계 처리
-
-### 3.1 RTP Timestamp 변환 오류
-
-**증상**
-
-RoomTrafficLogger에서 계산한 Jitter 값이 비정상적으로 큼. 실제 수십 ms여야 할 값이 수천 ms로 표시됨.
-
-**원인**
-
-- RTP timestamp 단위를 밀리초로 변환 시 클럭 레이트 미고려
-- 비디오: 90kHz clock, 오디오: 48kHz clock
-- 이를 무시하고 단순 계산하여 값이 뻥튀기됨
-
-**해결**
-
-- 미디어 종류별 클럭 레이트 적용
-- 비디오: 90000으로 나눔, 오디오: 48000으로 나눔
-- 정확한 밀리초 단위 변환 완료
-
----
-
-## 4. 부하 테스트 분석
+## 3. 부하 테스트 분석
 
 > 상세 분석은 [[Load Test Report]] 참조
 
-### 4.1 이중 병목 구조 발견
+### 3.1 이중 병목 구조 발견
 
 **증상**
 
@@ -133,19 +111,19 @@ RoomTrafficLogger에서 계산한 Jitter 값이 비정상적으로 큼. 실제 �
 **해결**
 
 - 스펙업 시 네트워크 대역폭과 CPU 동시 고려 필요
-- Active Speaker 모드로 Consumer 수 감소 권장
-- Simulcast로 대역폭 절감 (구현 완료)
+- Active Speaker 모드로 Consumer 수 감소 방법도 고려
+- Simulcast로 대역폭 절감
 
 ---
 
 ## 현재 구현된 최적화
 
-| 항목 | 상태 | 설명 |
-|------|------|------|
-| RoomTrafficLogger | 구현 완료 | 실시간 RTP 통계 수집 도구 |
-| Simulcast | 구현 완료 | 3단계 해상도 자동 조절 (100k/300k/900k bps) |
-| SpeakerView UI | 구현 완료 | Active Speaker 표시용 레이아웃 컴포넌트 |
-| Active Speaker 모드 | 미구현 | Consumer 수 감소를 위한 서버 최적화 (권장사항) |
+| 항목                | 상태    | 설명                                 |
+| ----------------- | ----- | ---------------------------------- |
+| RoomTrafficLogger | 구현 완료 | 실시간 RTP 통계 수집 도구                   |
+| Simulcast         | 구현 완료 | 3단계 해상도 자동 조절 (100k/300k/900k bps) |
+| SpeakerView UI    | 구현 완료 | Active Speaker 표시용 레이아웃 컴포넌트       |
+| Active Speaker 모드 | 미구현   | Consumer 수 감소를 위한 서버 최적화 (권장사항)    |
 
 ---
 
