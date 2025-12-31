@@ -19,14 +19,6 @@
 - 브라우저 개발자 도구에서 MediaStream 상태 확인
 - Consumer의 track이 ended 상태로 전환되지 않고 있음을 확인
 
-**Root Cause**
-
-1. 화면이 검은색으로 변함
-2. → Consumer가 정리되지 않음
-3. → 화면 공유 중지 이벤트가 잘못된 Consumer에 전달됨
-4. → 로컬/원격 화면 공유를 구분하지 못함
-5. → **근본 원인: Producer/Consumer 라이프사이클 설계 시 다중 스트림 미고려**
-
 **Timeline**
 
 1. 화면 공유 기능 구현 완료
@@ -35,6 +27,14 @@
 4. Producer/Consumer 동기화 문제 확인
 5. socketId 기반 구분 로직 추가
 6. 1일 내 수정 완료
+
+**Root Cause**
+
+1. 화면이 검은색으로 변함
+2. → Consumer가 정리되지 않음
+3. → 화면 공유 중지 이벤트가 잘못된 Consumer에 전달됨
+4. → 로컬/원격 화면 공유를 구분하지 못함
+5. → **근본 원인: Producer/Consumer 라이프사이클 설계 시 다중 스트림 미고려**
 
 **해결**
 
@@ -69,14 +69,6 @@
 - mediasoup-client 로그에서 기존 Producer 종료 확인
 - 동일 kind의 Producer가 덮어쓰여지는 것을 확인
 
-**Root Cause**
-
-1. 카메라 비디오가 사라짐
-2. → 화면 공유 Producer가 카메라 Producer를 덮어씀
-3. → 두 Producer를 구분하지 못함
-4. → kind(video)만으로 Producer를 식별
-5. → **근본 원인: 초기 설계 시 비디오 트랙 1개만 가정**
-
 **Timeline**
 
 1. 초기 MVP: 카메라 비디오만 지원
@@ -85,6 +77,14 @@
 4. 카메라와 화면 공유 충돌 발견
 5. mediasoup Producer 동작 방식 분석
 6. appData로 스트림 타입 구분 적용
+
+**Root Cause**
+
+1. 카메라 비디오가 사라짐
+2. → 화면 공유 Producer가 카메라 Producer를 덮어씀
+3. → 두 Producer를 구분하지 못함
+4. → kind(video)만으로 Producer를 식별
+5. → **근본 원인: 초기 설계 시 비디오 트랙 1개만 가정**
 
 **해결**
 
@@ -118,14 +118,6 @@
 - 부하 테스트 중 `worker.getResourceUsage()` API로 확인
 - Worker별 CPU 사용량 편차 발견
 
-**Root Cause**
-
-1. 특정 방의 품질이 저하됨
-2. → 해당 방이 과부하된 Worker에 할당됨
-3. → Worker 간 부하 분산이 안 됨
-4. → 라운드로빈은 현재 부하를 고려하지 않음
-5. → **근본 원인: 정적 할당 방식의 한계**
-
 **Timeline**
 
 1. 라운드로빈 방식으로 Worker 할당 구현
@@ -134,6 +126,14 @@
 4. 심각한 불균형 발견 (3개만 사용)
 5. Least-Connection 알고리즘 설계
 6. `worker.getResourceUsage()` 활용 구현
+
+**Root Cause**
+
+1. 특정 방의 품질이 저하됨
+2. → 해당 방이 과부하된 Worker에 할당됨
+3. → Worker 간 부하 분산이 안 됨
+4. → 라운드로빈은 현재 부하를 고려하지 않음
+5. → **근본 원인: 정적 할당 방식의 한계**
 
 **해결**
 
@@ -170,14 +170,6 @@
 - `chrome://webrtc-internals`에서 ICE connection state 확인
 - ICE candidate 교환은 성공하나 연결 수립 실패 확인
 
-**Root Cause**
-
-1. 원격 클라이언트가 연결 실패함
-2. → ICE candidate 연결 수립 실패
-3. → 클라이언트가 서버 IP를 찾지 못함
-4. → announcedIp가 127.0.0.1로 설정됨
-5. → **근본 원인: 로컬/원격 환경 차이를 테스트하지 않음**
-
 **Timeline**
 
 1. 로컬 개발 환경에서 정상 동작 확인
@@ -187,6 +179,14 @@
 5. webrtc-internals로 ICE 상태 분석
 6. announcedIp 설정 + TCP fallback 적용
 7. 연결 성공
+
+**Root Cause**
+
+1. 원격 클라이언트가 연결 실패함
+2. → ICE candidate 연결 수립 실패
+3. → 클라이언트가 서버 IP를 찾지 못함
+4. → announcedIp가 127.0.0.1로 설정됨
+5. → **근본 원인: 로컬/원격 환경 차이를 테스트하지 않음**
 
 **해결**
 
@@ -226,14 +226,6 @@
 - 1초 간격으로 Jitter, RTT, 패킷 손실률, 대역폭 수집
 - Loadero 클라우드에서 10인/30인 부하 테스트 실행
 
-**Root Cause**
-
-1. Jitter가 예상보다 적게 증가함
-2. → 10인에서 이미 병목 발생
-3. → 네트워크 대역폭 초과 (434Mbps > 100Mbps)
-4. → 30인에서 CPU도 포화 (99%)
-5. → **근본 원인: 네트워크 병목이 CPU 병목을 가리는 이중 병목 구조**
-
 **Timeline**
 
 1. 10인 1080P 테스트 실행
@@ -243,6 +235,14 @@
 5. CPU/네트워크 병목 지점 분석
 6. 이중 병목 구조 발견
 7. 스펙업 가이드라인 도출
+
+**Root Cause**
+
+1. Jitter가 예상보다 적게 증가함
+2. → 10인에서 이미 병목 발생
+3. → 네트워크 대역폭 초과 (434Mbps > 100Mbps)
+4. → 30인에서 CPU도 포화 (99%)
+5. → **근본 원인: 네트워크 병목이 CPU 병목을 가리는 이중 병목 구조**
 
 **해결**
 
