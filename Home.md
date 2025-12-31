@@ -276,6 +276,7 @@ npm run load-test     # 부하 테스트
 - [Architecture](Architecture) - 상세 아키텍처 설명
 - [Load Test Report](Load-Test-Report) - 부하 테스트 결과
 - [Load Testing Tools](Load-Testing-Tools) - 부하 테스트 도구 가이드
+- [Troubleshooting](Troubleshooting) - 개발 과정 트러블슈팅 기록
 
 ### 보관 문서 (Archive)
 
