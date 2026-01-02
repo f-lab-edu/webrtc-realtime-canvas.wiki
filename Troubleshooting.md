@@ -106,12 +106,12 @@
 
 ---
 
-### 1.3 Worker 풀 불균형
+### 1.3 Worker 풀 불균형 (분석 완료, 미해결)
 
 **Impact**
 
 - 16개 Worker 중 3개만 사용 (18% 활용률)
-- 특정 Worker에 부하 집중 → 해당 방 품질 저하
+- 특정 Worker에 부하 집중 → 해당 방 품질 저하 가능성
 
 **발견 방법**
 
@@ -123,35 +123,33 @@
 1. 라운드로빈 방식으로 Worker 할당 구현
 2. 부하 테스트 실행
 3. Worker별 리소스 사용량 모니터링
-4. 심각한 불균형 발견 (3개만 사용)
-5. Least-Connection 알고리즘 설계
-6. `worker.getResourceUsage()` 활용 구현
+4. 불균형 발견 (3개만 사용)
+5. Least-Connection 알고리즘 설계 검토
+6. **현재 상태: 라운드로빈 유지**
 
 **Root Cause**
 
-1. 특정 방의 품질이 저하됨
-2. → 해당 방이 과부하된 Worker에 할당됨
+1. 특정 방의 품질이 저하될 수 있음
+2. → 해당 방이 과부하된 Worker에 할당될 수 있음
 3. → Worker 간 부하 분산이 안 됨
 4. → 라운드로빈은 현재 부하를 고려하지 않음
 5. → **근본 원인: 정적 할당 방식의 한계**
 
-**해결**
+**현재 상태**
 
-- Worker 할당 방식을 Least-Connection 기반으로 변경
-- mediasoup의 `worker.getResourceUsage()` API 활용
+- Worker 할당 방식: **라운드로빈 유지**
+- Least-Connection 전환: 권장사항으로 도출 (미구현)
+
+**권장 해결책**
+
+- `worker.getResourceUsage()` API 활용하여 Least-Connection 방식으로 전환
 - 가장 여유 있는 Worker에 새 Router 할당
-
-**결과**
-
-| 지표 | Before | After |
-|------|--------|-------|
-| Worker 활용률 | 18% (3/16) | 균등 분산 |
-| 부하 편차 | 심함 | 최소화 |
 
 **Lessons Learned**
 
 - 로드 밸런싱은 정적 할당보다 동적 부하 기반이 효과적
 - mediasoup Worker는 `getResourceUsage()`로 실시간 모니터링 가능
+- 부하 테스트로 문제 발견 → 개선 방향 도출 (구현은 별도 작업)
 
 ---
 
