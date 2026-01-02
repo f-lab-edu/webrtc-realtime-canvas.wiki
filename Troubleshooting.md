@@ -106,76 +106,6 @@
 
 ---
 
-### 1.3 Worker 풀 불균형 (해결)
-
-**Impact**
-
-- 16개 Worker 중 3개만 사용 (18% 활용률)
-- 특정 Worker에 부하 집중 → 해당 방 품질 저하 가능성
-
-**발견 방법**
-
-- 부하 테스트 중 `worker.getResourceUsage()` API로 확인
-- Worker별 CPU 사용량 편차 발견
-
-**Timeline**
-
-1. 라운드로빈 방식으로 Worker 할당 구현
-2. 부하 테스트 실행
-3. Worker별 리소스 사용량 모니터링
-4. 불균형 발견 (3개만 사용)
-5. Least-Connection 알고리즘 설계 검토
-6. **Least-Connection 알고리즘 구현 완료**
-
-**Root Cause**
-
-1. 특정 방의 품질이 저하될 수 있음
-2. → 해당 방이 과부하된 Worker에 할당될 수 있음
-3. → Worker 간 부하 분산이 안 됨
-4. → 라운드로빈은 현재 부하를 고려하지 않음
-5. → **근본 원인: 정적 할당 방식의 한계**
-
-**해결**
-
-- `WorkerPoolManager`에 Least-Connection 알고리즘 구현
-- Worker별 Router 카운트 실시간 추적 (`workerRouterCounts` Map)
-- 새 Router 생성 시 가장 적은 Router를 가진 Worker에 할당
-- Router 생성/삭제 시 카운트 자동 증감
-- Worker 장애 시 자동 재생성 (운영 환경)
-
-```javascript
-// WorkerPoolManager.js - 핵심 로직
-getLeastLoadedWorker() {
-  let leastLoadedWorker = this.workers[0];
-  let minCount = this.workerRouterCounts.get(leastLoadedWorker.pid) || 0;
-
-  for (const worker of this.workers) {
-    const count = this.workerRouterCounts.get(worker.pid) || 0;
-    if (count < minCount) {
-      minCount = count;
-      leastLoadedWorker = worker;
-    }
-  }
-  return leastLoadedWorker;
-}
-```
-
-**결과**
-
-| 지표 | Before (라운드로빈) | After (Least-Connection) |
-|------|---------------------|--------------------------|
-| 할당 방식 | 순차 할당 (정적) | 부하 기반 할당 (동적) |
-| Worker 활용률 | 18% (3/16) | 균등 분배 |
-| 부하 추적 | 없음 | Router 카운트 실시간 추적 |
-
-**Lessons Learned**
-
-- 로드 밸런싱은 정적 할당보다 동적 부하 기반이 효과적
-- mediasoup Worker는 `getResourceUsage()`로 실시간 모니터링 가능
-- Router 카운트 기반 Least-Connection은 구현이 간단하면서도 효과적
-
----
-
 ## 2. ICE 연결
 
 ### 2.1 ICE 연결 실패 (Cloudflare Tunnel 환경)
@@ -291,7 +221,6 @@ getLeastLoadedWorker() {
 
 | 항목 | 상태 | 설명 |
 |------|------|------|
-| Least-Connection | 구현 완료 | Worker별 Router 카운트 기반 동적 부하 분산 |
 | 트래픽 로거 | 구현 완료 | mediasoup getStats() API 기반 실시간 RTP 통계 수집 |
 | Simulcast | 구현 완료 | 3단계 해상도 자동 조절 (100k/300k/900k bps) |
 | SpeakerView UI | 구현 완료 | Active Speaker 표시용 레이아웃 컴포넌트 |
